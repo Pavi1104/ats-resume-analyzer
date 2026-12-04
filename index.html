@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume & JD ATS Analyzer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f9; color: #1f2937; max-width: 820px; margin: 32px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    label { display: block; font-weight: 600; margin: 12px 0 6px; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.95rem; }
+    button { margin-top: 16px; background: #2563eb; color: #fff; border: none; padding: 11px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.9rem; background: #dbeafe; color: #1e40af; }
+    .tag { display: inline-block; padding: 3px 9px; margin: 3px; border-radius: 5px; font-size: 0.85rem; }
+    .info { background: #e0e7ff; color: #3730a3; }
+    .match { background: #dcfce7; color: #166534; }
+    .miss { background: #fee2e2; color: #991b1b; }
+    .tip { background: #fefce8; border-left: 4px solid #eab308; padding: 10px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.92rem; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; text-align: center; margin-bottom: 14px; }
+    .stat { background: #f9fafb; padding: 12px; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e7eb; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Resume & JD ATS Analyzer</h1>
+    <form id="atsForm">
+      <label>Target Job Role</label>
+      <input type="text" id="role" placeholder="e.g., Python Developer" required />
+      <label>Upload Resume (PDF)</label>
+      <input type="file" id="resume" accept=".pdf" required />
+      <label>Paste Job Description</label>
+      <textarea id="jd" rows="5" placeholder="Paste the job requirements here..." required></textarea>
+      <button type="submit">Analyze Resume</button>
+    </form>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none;">
+    <h2>Match Result: <span id="scoreText"></span> <span class="badge" id="verdictBadge"></span></h2>
+    <p id="explainText" style="color:#4b5563; font-size:0.92rem;"></p>
+    <p><strong>Skills Detected in Your Resume:</strong> <span id="resumeBox"></span></p>
+    <p><strong>Matched Skills:</strong> <span id="matchedBox"></span></p>
+    <p><strong>Missing Skills:</strong> <span id="missingBox"></span></p>
+    <div class="tip"><strong>Actionable Recommendation:</strong> <span id="recText"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>Role Comparison & Recent Scans</h2>
+    <div class="grid">
+      <div class="stat"><strong id="totalScans">0</strong><br/>Total Roles Tested</div>
+      <div class="stat"><strong id="bestRole">-</strong><br/>Best Role Fit</div>
+    </div>
+    <table>
+      <thead><tr><th>Role</th><th>ATS Score</th><th>Missing Skills</th><th>Time</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const renderTags = (list, cls) =>
+      (list && list.length) ? list.map(s => `<span class="tag ${cls}">${s}</span>`).join("") : "None";
+
+    async function loadAnalytics() {
+      const res = await fetch("/analytics");
+      const data = await res.json();
+      document.getElementById("totalScans").textContent = data.total_scans;
+      document.getElementById("bestRole").textContent = data.best_role;
+      document.getElementById("historyBody").innerHTML = (data.recent_scans || [])
+        .map(r => `<tr><td>${r.role}</td><td><strong>${r.ats_score}%</strong></td><td>${r.missing_skills || "None"}</td><td>${r.created_at}</td></tr>`)
+        .join("");
+    }
+
+    document.getElementById("atsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const formData = new FormData();
+      formData.append("role", document.getElementById("role").value);
+      formData.append("resume", document.getElementById("resume").files[0]);
+      formData.append("job_description", document.getElementById("jd").value);
+
+      const res = await fetch("/analyze", { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Error analyzing resume");
+
+      document.getElementById("resultCard").style.display = "block";
+      document.getElementById("scoreText").textContent = data.ats_score + "%";
+      document.getElementById("verdictBadge").textContent = data.verdict;
+      document.getElementById("explainText").textContent = data.explanation;
+      document.getElementById("recText").textContent = data.recommendation;
+      document.getElementById("resumeBox").innerHTML = renderTags(data.resume_skills, "info");
+      document.getElementById("matchedBox").innerHTML = renderTags(data.matched_skills, "match");
+      document.getElementById("missingBox").innerHTML = renderTags(data.missing_skills, "miss");
+      loadAnalytics();
+    });
+
+    loadAnalytics();
+  </script>
+</body>
+</html>
