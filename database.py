@@ -1,6 +1,6 @@
 import sqlite3
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 DB_NAME = "ats_scans.db"
 logger = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ def save_scan(role: str, ats_score: float, matched: list, missing: list) -> int:
             ats_score,
             ", ".join(matched),
             ", ".join(missing),
-            datetime.now().strftime("%Y-%m-%d %H:%M"),
+            datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M"),
         ),
     )
     conn.commit()
